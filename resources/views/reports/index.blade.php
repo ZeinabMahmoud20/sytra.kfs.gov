@@ -231,6 +231,8 @@
 
             <td class="px-2 py-2 text-primary whitespace-nowrap">
                 {{ $report->REPORT_REGISTER_NUMBER }}
+
+                  
             </td>
 
             <td class="px-1 py-2">

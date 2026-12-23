@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.4",
         "barryvdh/laravel-dompdf": "^3.1",
+        "dedoc/scramble": "^0.13.55",
         "doctrine/dbal": "^4.4",
         "khaled.alshamaa/ar-php": "^7.0",
         "laravel/framework": "^12.0",

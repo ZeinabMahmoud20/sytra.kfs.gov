@@ -495,33 +495,43 @@ document.addEventListener('DOMContentLoaded', function(){
         fetch('{{ route('reports.report-types-search') }}')
             .then(res => res.json())
             .then(data => {
-                allReportTypesEdit = data.map(t => ({
+                const clean = t => ({
                     REPORT_ID: t.REPORT_ID,
                     REPORT_SORT: t.REPORT_SORT,
                     AUTHORITY: (t.AUTHORITY || '').trim()
-                }));
+                });
+                allReportTypesEdit = data.map(clean);
 
-                if (currentAuthVal) {
-                    populateReportSortEdit(allReportTypesEdit.filter(t => t.AUTHORITY.trim() === String(currentAuthVal).trim()));
-                    syncAuthByTrimEdit(currentAuthVal);
+                const isSaved = t => String(t.REPORT_ID) === String(currentReportSort);
+                const serverType = @json($report->reportingType);
+                const saved = allReportTypesEdit.find(isSaved)
+                    || (serverType && isSaved(serverType) ? clean(serverType) : null);
+
+                const auth = String(currentAuthVal || '').trim();
+                const list = auth
+                    ? allReportTypesEdit.filter(t => t.AUTHORITY === auth)
+                    : allReportTypesEdit.slice();
+
+                // النوع المحفوظ لازم يكون ضمن القائمة دايماً
+                if (saved && !list.some(isSaved)) list.push(saved);
+
+                populateReportSortEdit(list);
+
+                // تحديد النوع المحفوظ في TomSelect نفسها
+                const value = saved ? String(saved.REPORT_ID) : '';
+                if (tomSelectReportTypeEdit) {
+                    tomSelectReportTypeEdit.setValue(value, true);
                 } else {
-                    populateReportSortEdit(allReportTypesEdit);
+                    reportSortSelect.value = value;
                 }
-                if (currentReportSort) {
-                    const found = Array.from(reportSortSelect.options).find(o => o.value == currentReportSort);
-                    if (found) {
-                        found.selected = true;
-                        if (found.dataset.authority) {
-                            syncAuthByTrimEdit(found.dataset.authority);
-                        }
-                    }
-                }
+
+                syncAuthByTrimEdit(saved ? saved.AUTHORITY : auth);
             })
             .catch(() => {});
     }
 
     function populateReportSortEdit(types) {
-        reportSortSelect.innerHTML = '<option value="" disabled>ابحث واختار نوع البلاغ...</option>';
+        reportSortSelect.innerHTML = '<option value="" disabled selected>ابحث واختار نوع البلاغ...</option>';
         types.forEach(type => {
             const opt = document.createElement('option');
             opt.value = type.REPORT_ID;
@@ -536,10 +546,6 @@ document.addEventListener('DOMContentLoaded', function(){
             } catch (e) {}
         }
     }
-
-
-
-
 
     reportSortSelect.addEventListener('change', function () {
         const opt = this.options[this.selectedIndex];
@@ -600,6 +606,12 @@ document.addEventListener('DOMContentLoaded', function(){
                     reportSortSelect.appendChild(opt);
                 } else if (preselect && !preselected) {
                     console.warn('نوع البلاغ المحفوظ لا ينتمي لجهة البلاغ الحالية');
+                }
+
+                // تحديث TomSelect بالقائمة الجديدة
+                if (tomSelectReportTypeEdit) {
+                    tomSelectReportTypeEdit.clear(true);
+                    tomSelectReportTypeEdit.sync();
                 }
             });
     }
@@ -753,11 +765,6 @@ document.addEventListener('DOMContentLoaded', function(){
     }
     bindCountSync('infected-num', 'injured-rows');
     bindCountSync('deceased-num', 'deceased-rows');
-
-    // إعادة تحميل الاختيارات بعد خطأ Validation (لو رجع لنفس الصفحة)
-    @if($errors->any())
-    loadReportTypes(authSelect.value, currentReportSort);
-    @endif
 
     // ------------------------------------------------------------------
     // 5. رسائل التحقق العربية للتحقق الأمامي (قبل إرسال الفورم للـ Controller)

@@ -9,6 +9,7 @@
         <div class="bg-primary text-white rounded-3xl p-6 flex items-center justify-between">
             <div>
                 <h2 class="text-2xl font-black">بلاغ رقم {{ $report->REPORT_REGISTER_NUMBER }}</h2>
+               
                 <p class="text-slate-300 text-sm">{{ $report->REPORT_START_DATE }} - {{ $report->REPORT_START_TIME }}</p>
             </div>
             @php
