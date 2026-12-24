@@ -905,6 +905,8 @@ class ReportController extends Controller
 
 
 
+
+
     private function summaryQuery(Request $request)
     {
         $request->validate([
@@ -919,6 +921,12 @@ class ReportController extends Controller
         ]);
 
         return RecieveReport::query()
+            // البلاغات التي بها مصابين أو وفيات فقط
+            ->where(fn ($q) => $q
+                ->where('INFECTED_NUM', '>', 0)
+                ->orWhere('Deceased_Num', '>', 0)
+                ->orWhereHas('injuries')
+                ->orWhereHas('deaths'))
             ->when($request->filled('date_from'), fn ($q) => $q->whereDate('REPORT_START_DATE', '>=', $request->date_from))
             ->when($request->filled('date_to'), fn ($q) => $q->whereDate('REPORT_START_DATE', '<=', $request->date_to));
     }
@@ -942,6 +950,7 @@ class ReportController extends Controller
 
         $reports = (clone $query)
             ->with(['reportingType', 'city', 'village'])
+            ->withCount(['injuries', 'deaths'])
             ->orderByDesc('REPORT_START_DATE')
             ->orderByDesc('ID')
             ->paginate(50)
@@ -955,10 +964,11 @@ class ReportController extends Controller
         ]);
     }
 
-public function summaryExportExcel(Request $request)
+    public function summaryExportExcel(Request $request)
     {
         $reports = $this->summaryQuery($request)
             ->with(['reportingType', 'city', 'village'])
+            ->withCount(['injuries', 'deaths'])
             ->orderByDesc('REPORT_START_DATE')
             ->orderByDesc('ID');
 
@@ -966,7 +976,7 @@ public function summaryExportExcel(Request $request)
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // حتى يقرأ Excel العربي صح
 
-            fputcsv($out, ['تاريخ الحادث', 'الحادث', 'موقع الحادث بالتفصيل', 'وصف الحادث']);
+            fputcsv($out, ['تاريخ الحادث', 'الحادث', 'موقع الحادث بالتفصيل', 'وصف الحادث', 'عدد المصابين', 'عدد الوفيات']);
 
             $counts = [];
             foreach ($reports->lazy(500) as $report) {
@@ -980,6 +990,8 @@ public function summaryExportExcel(Request $request)
                     $auth,
                     collect([$report->city?->CITY_NAME, $report->village?->VILLAGE_NAME])->filter()->implode(' - ') ?: '-',
                     $type,
+                    max((int) $report->INFECTED_NUM, $report->injuries_count),
+                    max((int) $report->Deceased_Num, $report->deaths_count),
                 ]);
             }
 

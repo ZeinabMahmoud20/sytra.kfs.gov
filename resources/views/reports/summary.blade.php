@@ -34,17 +34,6 @@
         @endif
     </div>
 
-    {{-- عنوان الفترة المعروضة --}}
-    <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-        <h3 class="text-2xl font-black text-primary"><i class="fas fa-calendar-alt ml-2 text-accent"></i>تقرير البلاغات</h3>
-        <p class="text-slate-500 font-bold mt-1">
-            @if (request('date_from') || request('date_to'))
-                {{ request('date_from') ? 'من ' . request('date_from') : '' }} {{ request('date_to') ? 'إلى ' . request('date_to') : '' }}
-            @else
-                كل الفترات
-            @endif
-        </p>
-    </div>
 
     {{-- أولاً: جدول البلاغات --}}
     <div>
@@ -65,6 +54,8 @@
                             <th class="px-5 py-4 font-bold">الحادث</th>
                             <th class="px-5 py-4 font-bold">موقع الحادث بالتفصيل</th>
                             <th class="px-5 py-4 font-bold">وصف الحادث</th>
+                            <th class="px-5 py-4 font-bold text-center">عدد المصابين</th>
+                            <th class="px-5 py-4 font-bold text-center">عدد الوفيات</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -75,10 +66,12 @@
                             <td class="px-5 py-4">{{ $report->reportingType?->AUTHORITY ?? $report->REPORTING_Auth ?? '-' }}</td>
                             <td class="px-5 py-4">{{ collect([$report->city?->CITY_NAME, $report->village?->VILLAGE_NAME])->filter()->implode(' - ') ?: '-' }}</td>
                             <td class="px-5 py-4 font-bold text-primary">{{ $report->reportingType?->REPORT_SORT ?? '-' }}</td>
+                            <td class="px-5 py-4 text-center font-bold">{{ max((int) $report->INFECTED_NUM, $report->injuries_count) }}</td>
+                            <td class="px-5 py-4 text-center font-bold text-red-600">{{ max((int) $report->Deceased_Num, $report->deaths_count) }}</td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-8 text-center text-slate-400">لا توجد بلاغات في الفترة المحددة</td>
+                            <td colspan="7" class="px-6 py-8 text-center text-slate-400">لا توجد بلاغات بها مصابين أو وفيات في الفترة المحددة</td>
                         </tr>
                         @endforelse
                     </tbody>
