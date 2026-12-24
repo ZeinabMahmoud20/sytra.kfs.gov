@@ -57,8 +57,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/create', [ReportController::class, 'create'])->name('reports.create');
     Route::post('/reports', [ReportController::class, 'store'])->name('reports.store');
-
-
+    Route::get('reports/summary', [ReportController::class, 'summary'])->name('reports.summary');
+    Route::get('reports/summary/export/excel', [ReportController::class, 'summaryExportExcel'])->name('reports.summary.export.excel');
     Route::get('/reports/export/excel', [ReportController::class, 'exportExcel'])->name('reports.export.excel');
     Route::get('/reports/export/pdf', [ReportController::class, 'exportPdf'])->name('reports.export.pdf');
 
@@ -69,7 +69,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/reports/villages-by-city/{city}', [ReportController::class, 'villagesByCity'])
         ->name('reports.villages-by-city');
 
-    // U,OO�U. U,O"U, route('reports.show') O1O'OU+ "monthly-stats" U^ "dashboard" USO�U. O�U?O3USO�U�U. U�U.O1O�U`U?
     Route::get('/reports/monthly-stats', [MonthlyReportStatsController::class, 'index'])
         ->middleware('permission:reports.monthly-stats')
         ->name('reports.monthly-stats');

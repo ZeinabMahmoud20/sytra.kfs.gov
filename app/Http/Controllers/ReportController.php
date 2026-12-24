@@ -902,4 +902,97 @@ class ReportController extends Controller
             'deceased.*.followup' => 'متابعة المتوفى',
         ];
     }
+
+
+
+    private function summaryQuery(Request $request)
+    {
+        $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to'   => array_filter([
+                'nullable',
+                'date',
+                $request->filled('date_from') ? 'after_or_equal:date_from' : null,
+            ]),
+        ], [
+            'date_to.after_or_equal' => 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.',
+        ]);
+
+        return RecieveReport::query()
+            ->when($request->filled('date_from'), fn ($q) => $q->whereDate('REPORT_START_DATE', '>=', $request->date_from))
+            ->when($request->filled('date_to'), fn ($q) => $q->whereDate('REPORT_START_DATE', '<=', $request->date_to));
+    }
+
+    public function summary(Request $request)
+    {
+        $query = $this->summaryQuery($request);
+
+        $typeStats = (clone $query)
+            ->selectRaw('REPORTING_SORT, COUNT(*) AS reports_count')
+            ->groupBy('REPORTING_SORT')
+            ->with('reportingType')
+            ->get()
+            ->map(fn ($row) => [
+                'name'      => $row->reportingType?->REPORT_SORT ?? 'غير محدد',
+                'authority' => trim($row->reportingType?->AUTHORITY ?? '') ?: 'غير محدد',
+                'count'     => (int) $row->reports_count,
+            ])
+            ->sortByDesc('count')
+            ->values();
+
+        $reports = (clone $query)
+            ->with(['reportingType', 'city', 'village'])
+            ->orderByDesc('REPORT_START_DATE')
+            ->orderByDesc('ID')
+            ->paginate(50)
+            ->withQueryString();
+
+        return view('reports.summary', [
+            'reports'        => $reports,
+            'typeStats'      => $typeStats,
+            'authorityStats' => $typeStats->groupBy('authority')->map->sum('count'),
+            'total'          => $typeStats->sum('count'),
+        ]);
+    }
+
+public function summaryExportExcel(Request $request)
+    {
+        $reports = $this->summaryQuery($request)
+            ->with(['reportingType', 'city', 'village'])
+            ->orderByDesc('REPORT_START_DATE')
+            ->orderByDesc('ID');
+
+        return response()->streamDownload(function () use ($reports) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // حتى يقرأ Excel العربي صح
+
+            fputcsv($out, ['تاريخ الحادث', 'الحادث', 'موقع الحادث بالتفصيل', 'وصف الحادث']);
+
+            $counts = [];
+            foreach ($reports->lazy(500) as $report) {
+                $type = $report->reportingType?->REPORT_SORT ?? 'غير محدد';
+                $auth = $report->reportingType?->AUTHORITY ?? $report->REPORTING_Auth ?? '-';
+                $key = $type . ' - ' . $auth;
+                $counts[$key] = ($counts[$key] ?? 0) + 1;
+
+                fputcsv($out, [
+                    $report->REPORT_START_DATE ? \Illuminate\Support\Carbon::parse($report->REPORT_START_DATE)->format('Y-m-d') : '-',
+                    $auth,
+                    collect([$report->city?->CITY_NAME, $report->village?->VILLAGE_NAME])->filter()->implode(' - ') ?: '-',
+                    $type,
+                ]);
+            }
+
+            // الإحصائيات بعد الجدول
+            arsort($counts);
+            fputcsv($out, []);
+            fputcsv($out, ['نوع البلاغ - الجهة', 'عدد البلاغات']);
+            foreach ($counts as $name => $count) {
+                fputcsv($out, [$name, $count]);
+            }
+            fputcsv($out, ['الإجمالي', array_sum($counts)]);
+
+            fclose($out);
+        }, 'reports-summary-' . now()->format('Y-m-d') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
 }
