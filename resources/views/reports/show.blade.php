@@ -126,6 +126,12 @@
 
             <a href="{{ route('reports.index') }}"
                 class="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl">رجوع للقائمة</a>
+
+                 <a href="{{ route('reports.index', ['status' => ['تم استلام البلاغ', 'قيد المعالجة']]) }}"
+        class="flex-1 text-center bg-primary hover:opacity-90 text-white font-bold py-3 rounded-xl">
+رجوع لقائمة البلاغات المستلمة / قيد المعالجة
+    </a>
+
         </div>
     </div>
 @endsection
