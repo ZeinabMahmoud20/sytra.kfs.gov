@@ -108,18 +108,20 @@ class ReportController extends Controller
         return response()->json($types);
     }
 
-    public function index(Request $request)
-    {
-        $reports = $this->filteredQuery($request)->paginate(20)->withQueryString();
+public function index(Request $request)
+{
+    session(['reports.filters' => $request->query()]);
 
-        return view('reports.index', [
-            'reports' => $reports,
-            'cities' => City::orderBy('CITY_NAME')->get(),
-            'authorities' => $this->authorityOptions(),
-            'reportingTypes' => ReportingType::orderBy('REPORT_SORT')->get(),
-            'statuses' => $this->statuses,
-        ]);
-    }
+    $reports = $this->filteredQuery($request)->paginate(20)->withQueryString();
+
+    return view('reports.index', [
+        'reports' => $reports,
+        'cities' => City::orderBy('CITY_NAME')->get(),
+        'authorities' => $this->authorityOptions(),
+        'reportingTypes' => ReportingType::orderBy('REPORT_SORT')->get(),
+        'statuses' => $this->statuses,
+    ]);
+}
 
     /**
      * الكويري المشترك بين عرض القائمة والتصدير (Excel/PDF)، عشان الفلاتر
